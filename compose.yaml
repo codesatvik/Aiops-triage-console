@@ -1,0 +1,110 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    environment:
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-gemini-helium}"
+      GEMINI_FALLBACK_MODEL: "${GEMINI_FALLBACK_MODEL:-gemini-3.5-flash-lite}"
+      MONGODB_URI: "${MONGODB_URI:-${MONGODB_URL:-}}"
+      MONGODB_DB_NAME: "${MONGODB_DB_NAME:-aiops_triage}"
+      CLUSTER_NAME: "${CLUSTER_NAME:-prod-ap-south-1}"
+      AUTH_SVC_URL: "http://auth-svc:8001"
+      PAYMENTS_SVC_URL: "http://payments-svc:8002"
+      DB_PROXY_URL: "http://db-proxy:8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  db-proxy:
+    build:
+      context: ./services/sim_service
+      dockerfile: Dockerfile
+    environment:
+      SERVICE_NAME: "db-proxy"
+      SERVICE_PORT: "8003"
+      BACKEND_INGEST_URL: "http://backend:8000/api/logs/ingest"
+      DEPLOY_SHA: "c8f1a92"
+      EMIT_INTERVAL_SEC: "1.2"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  payments-svc:
+    build:
+      context: ./services/sim_service
+      dockerfile: Dockerfile
+    environment:
+      SERVICE_NAME: "payments-svc"
+      SERVICE_PORT: "8002"
+      BACKEND_INGEST_URL: "http://backend:8000/api/logs/ingest"
+      DOWNSTREAM_URL: "http://db-proxy:8003"
+      DEPLOY_SHA: "a41e70d"
+      EMIT_INTERVAL_SEC: "1.2"
+    depends_on:
+      backend:
+        condition: service_healthy
+      db-proxy:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  auth-svc:
+    build:
+      context: ./services/sim_service
+      dockerfile: Dockerfile
+    environment:
+      SERVICE_NAME: "auth-svc"
+      SERVICE_PORT: "8001"
+      BACKEND_INGEST_URL: "http://backend:8000/api/logs/ingest"
+      DOWNSTREAM_URL: "http://payments-svc:8002"
+      DEPLOY_SHA: "9b2d31f"
+      EMIT_INTERVAL_SEC: "1.1"
+    depends_on:
+      backend:
+        condition: service_healthy
+      payments-svc:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "${FRONTEND_PORT:-5173}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/nginx-health"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
+    restart: unless-stopped
