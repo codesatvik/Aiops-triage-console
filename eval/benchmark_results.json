@@ -1,0 +1,83 @@
+{
+  "scenarios": [
+    {
+      "scenario": "db_pool_exhaustion",
+      "gate_action": "OPENED(1)",
+      "incidents_opened": 1,
+      "suppressed_warns": 0,
+      "expected_root": "db-proxy",
+      "predicted_root": "db-proxy",
+      "root_match": true,
+      "mttd_ms": 1,
+      "rca_latency_ms": 5319.5,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "db-proxy",
+        "payments-svc",
+        "auth-svc"
+      ],
+      "confidence": 100,
+      "evidence_grounded": "5/5"
+    },
+    {
+      "scenario": "oom_memory_leak",
+      "gate_action": "OPENED(1)",
+      "incidents_opened": 1,
+      "suppressed_warns": 0,
+      "expected_root": "payments-svc",
+      "predicted_root": "payments-svc",
+      "root_match": true,
+      "mttd_ms": 1,
+      "rca_latency_ms": 7801.2,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "payments-svc",
+        "auth-svc"
+      ],
+      "confidence": 100,
+      "evidence_grounded": "5/5"
+    },
+    {
+      "scenario": "upstream_502_cascade",
+      "gate_action": "OPENED(1)",
+      "incidents_opened": 1,
+      "suppressed_warns": 0,
+      "expected_root": "auth-svc",
+      "predicted_root": "auth-svc",
+      "root_match": true,
+      "mttd_ms": 1,
+      "rca_latency_ms": 8277.6,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "auth-svc",
+        "payments-svc"
+      ],
+      "confidence": 100,
+      "evidence_grounded": "6/6"
+    },
+    {
+      "scenario": "noisy_warn_decoy",
+      "gate_action": "SUPPRESSED",
+      "incidents_opened": 0,
+      "suppressed_warns": 12,
+      "expected_root": "NONE",
+      "predicted_root": "NONE",
+      "root_match": true,
+      "mttd_ms": null,
+      "rca_latency_ms": null,
+      "rca_status": "SKIPPED_BY_GATE",
+      "model": "none (0 tokens)",
+      "evidence_grounded": "N/A"
+    }
+  ],
+  "summary": {
+    "avg_mttd_ms": 1.0,
+    "false_alarm_suppression_rate_pct": 100.0,
+    "root_cause_service_accuracy_pct": 100.0,
+    "avg_rca_latency_ms": 7132.8,
+    "evidence_grounding_pct": 100.0
+  }
+}

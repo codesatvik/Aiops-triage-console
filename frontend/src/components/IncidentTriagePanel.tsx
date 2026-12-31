@@ -395,11 +395,13 @@ export const IncidentTriagePanel: React.FC<IncidentTriagePanelProps> = ({
       <div className="shrink-0 p-3 bg-[#171C24] border-t border-[#1E242D] space-y-2.5">
         {showResolveInput && (
           <form onSubmit={handleResolveSubmit} className="space-y-2">
-            <label className="block text-[11px] text-[#8B95A5]">
+            <label htmlFor="resolution-note-input" className="block text-[11px] text-[#8B95A5]">
               Resolution Note (stored in MongoDB Atlas as future runbook memory)
             </label>
             <div className="flex gap-2">
               <input
+                id="resolution-note-input"
+                name="resolution_note"
                 type="text"
                 value={resolutionNote}
                 onChange={(e) => setResolutionNote(e.target.value)}
