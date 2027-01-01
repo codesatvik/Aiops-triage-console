@@ -1,4 +1,4 @@
-"""Local multi-service runner mirroring compose.yaml for dev/verification without Docker."""
+"""Local multi-service runner mirroring compose.yaml (V2 7-service DAG + backend)."""
 
 import os
 from pathlib import Path
@@ -54,9 +54,13 @@ def main() -> None:
         backend_env = base_env.copy()
         backend_env.update(
             {
-                "AUTH_SVC_URL": "http://127.0.0.1:8001",
-                "PAYMENTS_SVC_URL": "http://127.0.0.1:8002",
-                "DB_PROXY_URL": "http://127.0.0.1:8003",
+                "API_GATEWAY_URL": "http://127.0.0.1:8001",
+                "AUTH_SVC_URL": "http://127.0.0.1:8002",
+                "CHECKOUT_SVC_URL": "http://127.0.0.1:8003",
+                "REDIS_CACHE_URL": "http://127.0.0.1:8004",
+                "PAYMENTS_SVC_URL": "http://127.0.0.1:8005",
+                "INVENTORY_SVC_URL": "http://127.0.0.1:8006",
+                "DB_PROXY_URL": "http://127.0.0.1:8007",
                 "CLUSTER_NAME": base_env.get("CLUSTER_NAME", "prod-ap-south-1"),
             }
         )
@@ -68,66 +72,60 @@ def main() -> None:
         procs.append(("backend", p_backend))
         wait_healthy("http://127.0.0.1:8000/api/health", "backend")
 
-        # 2. db-proxy (:8003)
-        db_env = base_env.copy()
-        db_env.update(
-            {
-                "SERVICE_NAME": "db-proxy",
-                "SERVICE_PORT": "8003",
-                "BACKEND_INGEST_URL": "http://127.0.0.1:8000/api/logs/ingest",
-                "DEPLOY_SHA": "c8f1a92",
-                "EMIT_INTERVAL_SEC": "1.2",
-            }
-        )
-        p_db = subprocess.Popen(
-            [PYTHON, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8003", "--log-level", "warning"],
-            cwd=str(SIM_DIR),
-            env=db_env,
-        )
-        procs.append(("db-proxy", p_db))
-        wait_healthy("http://127.0.0.1:8003/health", "db-proxy")
+        fleet = [
+            ("db-proxy", 8007, "c8f1a92", "c8f1901", 2, {}),
+            ("redis-cache", 8004, "3d7e504", "3d7e480", 2, {}),
+            ("payments-svc", 8005, "a41e70d", "a41e65c", 3, {"DB_PROXY_URL": "http://127.0.0.1:8007"}),
+            ("inventory-svc", 8006, "6c19b44", "6c19b02", 3, {"DB_PROXY_URL": "http://127.0.0.1:8007"}),
+            (
+                "checkout-svc",
+                8003,
+                "7f3a201",
+                "7f3a188",
+                4,
+                {
+                    "REDIS_CACHE_URL": "http://127.0.0.1:8004",
+                    "PAYMENTS_SVC_URL": "http://127.0.0.1:8005",
+                    "INVENTORY_SVC_URL": "http://127.0.0.1:8006",
+                },
+            ),
+            ("auth-svc", 8002, "9b2d31f", "9b2d10a", 3, {}),
+            (
+                "api-gateway",
+                8001,
+                "4e8c12a",
+                "4e8c09f",
+                4,
+                {
+                    "AUTH_SVC_URL": "http://127.0.0.1:8002",
+                    "CHECKOUT_SVC_URL": "http://127.0.0.1:8003",
+                },
+            ),
+        ]
 
-        # 3. payments-svc (:8002)
-        pay_env = base_env.copy()
-        pay_env.update(
-            {
-                "SERVICE_NAME": "payments-svc",
-                "SERVICE_PORT": "8002",
-                "BACKEND_INGEST_URL": "http://127.0.0.1:8000/api/logs/ingest",
-                "DOWNSTREAM_URL": "http://127.0.0.1:8003",
-                "DEPLOY_SHA": "a41e70d",
-                "EMIT_INTERVAL_SEC": "1.2",
-            }
-        )
-        p_pay = subprocess.Popen(
-            [PYTHON, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8002", "--log-level", "warning"],
-            cwd=str(SIM_DIR),
-            env=pay_env,
-        )
-        procs.append(("payments-svc", p_pay))
-        wait_healthy("http://127.0.0.1:8002/health", "payments-svc")
+        for name, port, sha, prev_sha, replicas, extra in fleet:
+            svc_env = base_env.copy()
+            svc_env.update(
+                {
+                    "SERVICE_NAME": name,
+                    "SERVICE_PORT": str(port),
+                    "BACKEND_INGEST_URL": "http://127.0.0.1:8000/api/logs/ingest",
+                    "DEPLOY_SHA": sha,
+                    "PREVIOUS_DEPLOY_SHA": prev_sha,
+                    "DEFAULT_REPLICAS": str(replicas),
+                    "EMIT_INTERVAL_SEC": "1.3",
+                    **extra,
+                }
+            )
+            p = subprocess.Popen(
+                [PYTHON, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", str(port), "--log-level", "warning"],
+                cwd=str(SIM_DIR),
+                env=svc_env,
+            )
+            procs.append((name, p))
+            wait_healthy(f"http://127.0.0.1:{port}/health", name)
 
-        # 4. auth-svc (:8001)
-        auth_env = base_env.copy()
-        auth_env.update(
-            {
-                "SERVICE_NAME": "auth-svc",
-                "SERVICE_PORT": "8001",
-                "BACKEND_INGEST_URL": "http://127.0.0.1:8000/api/logs/ingest",
-                "DOWNSTREAM_URL": "http://127.0.0.1:8002",
-                "DEPLOY_SHA": "9b2d31f",
-                "EMIT_INTERVAL_SEC": "1.1",
-            }
-        )
-        p_auth = subprocess.Popen(
-            [PYTHON, "-m", "uvicorn", "main:app", "--host", "127.0.0.1", "--port", "8001", "--log-level", "warning"],
-            cwd=str(SIM_DIR),
-            env=auth_env,
-        )
-        procs.append(("auth-svc", p_auth))
-        wait_healthy("http://127.0.0.1:8001/health", "auth-svc")
-
-        print("[local-stack] All 4 services running and healthy.", flush=True)
+        print("[local-stack] All 8 V2 services running and healthy.", flush=True)
         while True:
             for name, proc in procs:
                 code = proc.poll()
