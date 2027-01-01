@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowRight, Database, FileText, RefreshCw } from 'lucide-react';
+import { ArrowRight, Database, FileText, RefreshCw, Wrench } from 'lucide-react';
 import { IncidentRecord } from '../types';
 
 interface IncidentHistoryViewProps {
@@ -72,6 +72,7 @@ export const IncidentHistoryView: React.FC<IncidentHistoryViewProps> = ({
                   <th className="py-2 px-3">Status</th>
                   <th className="py-2 px-3">Root Cause</th>
                   <th className="py-2 px-3">MTTD</th>
+                  <th className="py-2 px-3">MTTR</th>
                   <th className="py-2 px-3">Opened (UTC)</th>
                 </tr>
               </thead>
@@ -104,9 +105,17 @@ export const IncidentHistoryView: React.FC<IncidentHistoryViewProps> = ({
                       </td>
                       <td className="py-2.5 px-3 tabular-mono text-[#E2E8F0]">
                         {inc.rca?.root_cause_service ?? inc.trigger_service}
+                        {inc.rca?.is_canary_fault && (
+                          <span className="ml-1.5 px-1 py-0 rounded-sm bg-[#F59E0B]/20 text-[#F59E0B] text-[9px]">
+                            CANARY
+                          </span>
+                        )}
                       </td>
                       <td className="py-2.5 px-3 tabular-mono text-[#8B95A5]">
                         {(inc.mttd_ms / 1000).toFixed(2)}s
+                      </td>
+                      <td className="py-2.5 px-3 tabular-mono text-[#10B981]">
+                        {inc.mttr_ms ? `${(inc.mttr_ms / 1000).toFixed(1)}s` : '—'}
                       </td>
                       <td className="py-2.5 px-3 tabular-mono text-[11px] text-[#8B95A5]">
                         {inc.opened_at.replace('T', ' ').slice(0, 19)}Z
@@ -140,7 +149,9 @@ export const IncidentHistoryView: React.FC<IncidentHistoryViewProps> = ({
 
         <div className="flex-1 overflow-y-auto p-4 space-y-3.5">
           {!selected ? (
-            <div className="text-xs text-[#5C6675]">Select an incident to inspect RCA and runbook memory.</div>
+            <div className="text-xs text-[#5C6675]">
+              Select an incident to inspect RCA, investigation trace, and remediation audit.
+            </div>
           ) : (
             <>
               {selected.resolution_note && (
@@ -149,6 +160,54 @@ export const IncidentHistoryView: React.FC<IncidentHistoryViewProps> = ({
                     Operator Resolution Note (Runbook Memory)
                   </div>
                   <p className="text-xs text-[#E2E8F0]">{selected.resolution_note}</p>
+                </div>
+              )}
+
+              {selected.remediations && selected.remediations.length > 0 && (
+                <div className="p-3 rounded-sm bg-[#0B0E11] border border-[#1E242D] space-y-1.5">
+                  <div className="tabular-mono text-[10px] uppercase tracking-wider text-[#8B95A5]">
+                    Executed Remediations ({selected.remediations.length})
+                  </div>
+                  {selected.remediations.map((rem) => (
+                    <div
+                      key={rem.exec_id}
+                      className="p-2 rounded-sm bg-[#12161C] border border-[#1E242D] tabular-mono text-[10.5px] space-y-0.5"
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[#E2E8F0] font-semibold">
+                          {rem.action_type} → {rem.target_service}
+                        </span>
+                        <span
+                          className={
+                            rem.status === 'VERIFIED_RECOVERED'
+                              ? 'text-[#10B981]'
+                              : 'text-[#F59E0B]'
+                          }
+                        >
+                          {rem.status}
+                        </span>
+                      </div>
+                      <div className="text-[#8B95A5]">{rem.output_message}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {selected.investigation_steps && selected.investigation_steps.length > 0 && (
+                <div className="p-3 rounded-sm bg-[#0B0E11] border border-[#1E242D] space-y-1.5">
+                  <div className="flex items-center gap-1.5 tabular-mono text-[10px] uppercase tracking-wider text-[#8B95A5]">
+                    <Wrench className="w-3 h-3 text-[#F59E0B]" />
+                    Investigation Trace ({selected.investigation_steps.length} tool calls)
+                  </div>
+                  {selected.investigation_steps.map((st) => (
+                    <div
+                      key={st.step_index}
+                      className="tabular-mono text-[10px] text-[#CBD5E1]"
+                    >
+                      <span className="text-[#F59E0B]">{st.tool_name}</span>(
+                      {st.arguments_summary}) → {st.finding_summary}
+                    </div>
+                  ))}
                 </div>
               )}
 
@@ -179,25 +238,6 @@ export const IncidentHistoryView: React.FC<IncidentHistoryViewProps> = ({
                     <p className="text-xs text-[#CBD5E1] leading-relaxed">
                       {selected.rca.summary}
                     </p>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="text-[10px] uppercase tracking-wider text-[#8B95A5]">
-                      Mitigation Commands
-                    </div>
-                    {selected.rca.mitigation_steps.map((st, idx) => (
-                      <div
-                        key={idx}
-                        className="p-2.5 rounded-sm bg-[#0B0E11] border border-[#1E242D]"
-                      >
-                        <div className="text-xs font-medium text-[#E2E8F0] mb-1">
-                          {idx + 1}. {st.step_title}
-                        </div>
-                        <code className="block tabular-mono text-[11px] text-[#10B981] break-all">
-                          {st.command}
-                        </code>
-                      </div>
-                    ))}
                   </div>
                 </>
               )}

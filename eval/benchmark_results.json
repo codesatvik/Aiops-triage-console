@@ -1,83 +1,136 @@
 {
   "scenarios": [
     {
+      "scenario": "cache_stampede",
+      "gate": "OPENED(1)",
+      "expected_root": "redis-cache",
+      "predicted_root": "redis-cache",
+      "root_match": true,
+      "canary_ok": true,
+      "tool_steps": 6,
+      "rca_latency_ms": 28007.8,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "redis-cache",
+        "payments-svc",
+        "inventory-svc",
+        "db-proxy",
+        "checkout-svc",
+        "api-gateway"
+      ],
+      "evidence_grounded": "6/6"
+    },
+    {
+      "scenario": "canary_bad_deploy",
+      "gate": "OPENED(1)",
+      "expected_root": "payments-svc",
+      "predicted_root": "payments-svc",
+      "root_match": true,
+      "canary_ok": true,
+      "tool_steps": 3,
+      "rca_latency_ms": 22558.6,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "payments-svc",
+        "checkout-svc",
+        "api-gateway"
+      ],
+      "evidence_grounded": "4/4"
+    },
+    {
+      "scenario": "retry_storm_cascade",
+      "gate": "OPENED(1)",
+      "expected_root": "checkout-svc",
+      "predicted_root": "checkout-svc",
+      "root_match": true,
+      "canary_ok": true,
+      "tool_steps": 5,
+      "rca_latency_ms": 22764.9,
+      "rca_status": "COMPLETE",
+      "model": "gemini-3.5-flash-lite",
+      "blast_radius": [
+        "checkout-svc",
+        "inventory-svc",
+        "db-proxy",
+        "api-gateway"
+      ],
+      "evidence_grounded": "4/4"
+    },
+    {
       "scenario": "db_pool_exhaustion",
-      "gate_action": "OPENED(1)",
-      "incidents_opened": 1,
-      "suppressed_warns": 0,
+      "gate": "OPENED(1)",
       "expected_root": "db-proxy",
       "predicted_root": "db-proxy",
       "root_match": true,
-      "mttd_ms": 1,
-      "rca_latency_ms": 5319.5,
+      "canary_ok": true,
+      "tool_steps": 4,
+      "rca_latency_ms": 14694.6,
       "rca_status": "COMPLETE",
       "model": "gemini-3.5-flash-lite",
       "blast_radius": [
         "db-proxy",
         "payments-svc",
-        "auth-svc"
+        "inventory-svc",
+        "checkout-svc"
       ],
-      "confidence": 100,
-      "evidence_grounded": "5/5"
+      "evidence_grounded": "4/4"
     },
     {
       "scenario": "oom_memory_leak",
-      "gate_action": "OPENED(1)",
-      "incidents_opened": 1,
-      "suppressed_warns": 0,
+      "gate": "OPENED(1)",
       "expected_root": "payments-svc",
       "predicted_root": "payments-svc",
       "root_match": true,
-      "mttd_ms": 1,
-      "rca_latency_ms": 7801.2,
+      "canary_ok": true,
+      "tool_steps": 3,
+      "rca_latency_ms": 24293.9,
       "rca_status": "COMPLETE",
       "model": "gemini-3.5-flash-lite",
       "blast_radius": [
         "payments-svc",
-        "auth-svc"
+        "checkout-svc"
       ],
-      "confidence": 100,
-      "evidence_grounded": "5/5"
+      "evidence_grounded": "4/4"
     },
     {
       "scenario": "upstream_502_cascade",
-      "gate_action": "OPENED(1)",
-      "incidents_opened": 1,
-      "suppressed_warns": 0,
+      "gate": "OPENED(1)",
       "expected_root": "auth-svc",
       "predicted_root": "auth-svc",
       "root_match": true,
-      "mttd_ms": 1,
-      "rca_latency_ms": 8277.6,
+      "canary_ok": true,
+      "tool_steps": 3,
+      "rca_latency_ms": 24811.9,
       "rca_status": "COMPLETE",
       "model": "gemini-3.5-flash-lite",
       "blast_radius": [
         "auth-svc",
-        "payments-svc"
+        "api-gateway"
       ],
-      "confidence": 100,
-      "evidence_grounded": "6/6"
+      "evidence_grounded": "4/4"
     },
     {
       "scenario": "noisy_warn_decoy",
-      "gate_action": "SUPPRESSED",
-      "incidents_opened": 0,
-      "suppressed_warns": 12,
+      "gate": "SUPPRESSED",
       "expected_root": "NONE",
       "predicted_root": "NONE",
       "root_match": true,
-      "mttd_ms": null,
+      "canary_ok": true,
+      "tool_steps": 0,
       "rca_latency_ms": null,
-      "rca_status": "SKIPPED_BY_GATE",
       "model": "none (0 tokens)",
       "evidence_grounded": "N/A"
     }
   ],
   "summary": {
+    "scenarios_tested": 7,
     "avg_mttd_ms": 1.0,
     "false_alarm_suppression_rate_pct": 100.0,
     "root_cause_service_accuracy_pct": 100.0,
-    "avg_rca_latency_ms": 7132.8,
+    "avg_tool_steps_per_incident": 4.0,
+    "avg_rca_latency_ms": 22855.3,
     "evidence_grounding_pct": 100.0
   }
 }
